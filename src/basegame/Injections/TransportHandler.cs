@@ -16,6 +16,27 @@ namespace CSM.BaseGame.Injections
         public static ushort TrackTempLine { get; set; }
         public static bool DidUpdateLinesNow { get; set; } = false;
         public static bool DidUpdatePaths { get; set; } = false;
+        public static bool IsReplaying { get; set; } = false;
+    }
+
+    [HarmonyPatch]
+    public class CheckStopPath
+    {
+        public static bool Prefix(ref bool failed, ref bool __result)
+        {
+            if (!TransportHandler.IsReplaying)
+                return true;
+
+            failed = false;
+            __result = true;
+            return false;
+        }
+
+        public static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return typeof(TransportLine).GetMethod("CheckPrevPath", ReflectionHelper.AllAccessFlags);
+            yield return typeof(TransportLine).GetMethod("CheckNextPath", ReflectionHelper.AllAccessFlags);
+        }
     }
 
     [HarmonyPatch]
@@ -142,7 +163,7 @@ namespace CSM.BaseGame.Injections
     [HarmonyPatch]
     public class AddStop
     {
-        public static void Prefix(object __instance, ref bool __state)
+        public static void Prefix(object __instance, ref TransportLineAddStopCommand __state)
         {
             if (IgnoreHelper.Instance.IsIgnored())
                 return;
@@ -159,21 +180,28 @@ namespace CSM.BaseGame.Injections
 
             if (counter != 0 || m_errors != ToolBase.ToolErrors.None || mode != expectedMode || m_line == 0 || m_lastAddIndex == -2)
             {
-                __state = false;
+                __state = null;
                 return;
             }
-            __state = true;
+            __state = new TransportLineAddStopCommand()
+            {
+                Line = m_line,
+                TempLine = ReflectionHelper.GetAttr<ushort>(tool, "m_tempLine"),
+                LastAddIndex = m_lastAddIndex,
+                HitPosition = ReflectionHelper.GetAttr<Vector3>(tool, "m_hitPosition"),
+                FixedPlatform = ReflectionHelper.GetAttr<bool>(tool, "m_fixedPlatform")
+            };
 
             ArrayHandler.StartCollecting();
             IgnoreHelper.Instance.StartIgnore("AddStop");
         }
 
-        public static void Postfix(ref bool __state)
+        public static void Postfix(object __instance, ref TransportLineAddStopCommand __state)
         {
             if (IgnoreHelper.Instance.IsIgnored("AddStop"))
                 return;
 
-            if (!__state)
+            if (__state == null)
             {
                 return;
             }
@@ -181,10 +209,14 @@ namespace CSM.BaseGame.Injections
             IgnoreHelper.Instance.EndIgnore("AddStop");
             ArrayHandler.StopCollecting();
 
-            Command.SendToAll(new TransportLineAddStopCommand()
+            TransportTool tool = ReflectionHelper.GetAttr<TransportTool>(__instance, "$this");
+            if (ReflectionHelper.GetAttr<int>(tool, "m_lastAddIndex") != -2)
             {
-                Array16Ids = ArrayHandler.Collected16
-            });
+                return;
+            }
+
+            __state.Array16Ids = ArrayHandler.Collected16;
+            Command.SendToAll(__state);
         }
 
         public static MethodBase TargetMethod()
@@ -196,7 +228,7 @@ namespace CSM.BaseGame.Injections
     [HarmonyPatch]
     public class MoveStop
     {
-        public static void Prefix(object __instance, ref bool __state)
+        public static void Prefix(object __instance, ref TransportLineMoveStopCommand __state)
         {
             if (IgnoreHelper.Instance.IsIgnored())
                 return;
@@ -209,21 +241,29 @@ namespace CSM.BaseGame.Injections
 
             if (counter != 0 || mode != expectedMode)
             {
-                __state = false;
+                __state = null;
                 return;
             }
-            __state = true;
+            __state = new TransportLineMoveStopCommand()
+            {
+                Line = ReflectionHelper.GetAttr<ushort>(tool, "m_line"),
+                TempLine = ReflectionHelper.GetAttr<ushort>(tool, "m_tempLine"),
+                LastMoveIndex = ReflectionHelper.GetAttr<int>(tool, "m_lastMoveIndex"),
+                LastAddIndex = ReflectionHelper.GetAttr<int>(tool, "m_lastAddIndex"),
+                HitPosition = ReflectionHelper.GetAttr<Vector3>(tool, "m_hitPosition"),
+                FixedPlatform = ReflectionHelper.GetAttr<bool>(tool, "m_fixedPlatform")
+            };
 
             ArrayHandler.StartCollecting();
             IgnoreHelper.Instance.StartIgnore("MoveStop");
         }
 
-        public static void Postfix(ref bool __state, bool ___applyChanges)
+        public static void Postfix(object __instance, ref TransportLineMoveStopCommand __state, bool ___applyChanges)
         {
             if (IgnoreHelper.Instance.IsIgnored("MoveStop"))
                 return;
 
-            if (!__state)
+            if (__state == null)
             {
                 return;
             }
@@ -231,11 +271,13 @@ namespace CSM.BaseGame.Injections
             IgnoreHelper.Instance.EndIgnore("MoveStop");
             ArrayHandler.StopCollecting();
 
-            Command.SendToAll(new TransportLineMoveStopCommand()
-            {
-                Array16Ids = ArrayHandler.Collected16,
-                ApplyChanges = ___applyChanges
-            });
+            TransportTool tool = ReflectionHelper.GetAttr<TransportTool>(__instance, "$this");
+            bool changed = ReflectionHelper.GetAttr<int>(tool, "m_lastMoveIndex") != __state.LastMoveIndex ||
+                           ReflectionHelper.GetAttr<int>(tool, "m_lastAddIndex") != __state.LastAddIndex;
+
+            __state.Array16Ids = ArrayHandler.Collected16;
+            __state.ApplyChanges = ___applyChanges && changed;
+            Command.SendToAll(__state);
         }
 
         public static MethodBase TargetMethod()
@@ -550,7 +592,9 @@ namespace CSM.BaseGame.Injections
             // Don't run this method for the simulated tool
             if (__instance != ToolsModifierControl.GetTool<TransportTool>())
             {
-                __result = true;
+                __result = !TransportHandler.IsReplaying || SimulateEnsureTempLine(__instance, info, sourceLine,
+                    moveIndex, addIndex, addPos, fixedPlatform, ref ___m_tempLine, ref ___m_lastAddIndex,
+                    ref ___m_lastMoveIndex, ref ___m_lastAddPos, ref ___m_lastMovePos, out _, out _, out _, out _);
                 return false;
             }
 
