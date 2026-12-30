@@ -1,6 +1,8 @@
 ﻿using System.IO;
 using CSM.API;
 using CSM.API.Commands;
+using CSM.API.Networking.Status;
+using CSM.BaseGame;
 using CSM.Commands.Data.Internal;
 using CSM.Commands.Handler.Internal;
 using CSM.Networking;
@@ -37,6 +39,12 @@ namespace CSM.Commands
             if (MultiplayerManager.Instance.CurrentRole == MultiplayerRole.Server && !MultiplayerManager.Instance.CurrentServer.ConnectedPlayers.ContainsKey(peer.Id))
             {
                 Log.Warn("Client tried to send packet but never joined with a ConnectionRequestCommand. Ignoring...");
+                return false;
+            }
+
+            if (MultiplayerManager.Instance.CurrentClient.Status == ClientStatus.Downloading &&
+                handler.GetType().Assembly == typeof(BaseGameConnection).Assembly)
+            {
                 return false;
             }
 

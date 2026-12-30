@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using CSM.API;
 using CSM.API.Commands;
+using CSM.BaseGame.Helpers;
 using CSM.Commands.Data.Internal;
 using CSM.Container;
 
@@ -82,6 +83,7 @@ namespace CSM.Commands
                 }
                 catch (Exception ex)
                 {
+                    SyncState.ResetAfterFailure();
                     Log.Error($"Exception while parsing {transaction.Var2.GetType().Name}", ex);
                 }
             }
