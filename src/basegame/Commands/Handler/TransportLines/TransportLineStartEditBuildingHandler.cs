@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using CSM.API.Commands;
+﻿using CSM.API.Commands;
 using CSM.API.Helpers;
 using CSM.BaseGame.Commands.Data.TransportLines;
 using CSM.BaseGame.Helpers;
@@ -20,8 +19,9 @@ namespace CSM.BaseGame.Commands.Handler.TransportLines
 
             IgnoreHelper.Instance.StartIgnore();
 
-            IEnumerator cancelPrevStop = (IEnumerator)ReflectionHelper.Call(tool, "StartEditingBuildingLine", info, command.Building);
-            cancelPrevStop.MoveNext();
+            TransportHandler.IsReplaying = true;
+            ReflectionHelper.Call(tool, "StartEditingBuildingLine", info, command.Building);
+            TransportHandler.IsReplaying = false;
 
             IgnoreHelper.Instance.EndIgnore();
 

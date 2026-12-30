@@ -21,9 +21,17 @@ namespace CSM.BaseGame.Commands.Handler.TransportLines
             int mode = ReflectionHelper.GetEnumValue(typeof(TransportTool).GetNestedType("Mode", ReflectionHelper.AllAccessFlags), "MoveStops");
             ReflectionHelper.SetAttr(tool, "m_mode", mode);
             ReflectionHelper.SetAttr(tool, "m_errors", ToolBase.ToolErrors.None);
+            ReflectionHelper.SetAttr(tool, "m_line", command.Line);
+            ReflectionHelper.SetAttr(tool, "m_tempLine", command.TempLine);
+            ReflectionHelper.SetAttr(tool, "m_lastMoveIndex", command.LastMoveIndex);
+            ReflectionHelper.SetAttr(tool, "m_lastAddIndex", command.LastAddIndex);
+            ReflectionHelper.SetAttr(tool, "m_hitPosition", command.HitPosition);
+            ReflectionHelper.SetAttr(tool, "m_fixedPlatform", command.FixedPlatform);
 
             IEnumerator moveStop = (IEnumerator)ReflectionHelper.Call(tool, "MoveStop", command.ApplyChanges);
+            TransportHandler.IsReplaying = true;
             moveStop.MoveNext();
+            TransportHandler.IsReplaying = false;
 
             IgnoreHelper.Instance.EndIgnore();
 

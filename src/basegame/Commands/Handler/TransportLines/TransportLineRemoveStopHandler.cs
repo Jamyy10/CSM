@@ -26,7 +26,9 @@ namespace CSM.BaseGame.Commands.Handler.TransportLines
             ReflectionHelper.SetAttr(tool, "m_errors", ToolBase.ToolErrors.None);
 
             IEnumerator removeStop = (IEnumerator)ReflectionHelper.Call(tool, "RemoveStop");
+            TransportHandler.IsReplaying = true;
             removeStop.MoveNext();
+            TransportHandler.IsReplaying = false;
 
             IgnoreHelper.Instance.EndIgnore();
 

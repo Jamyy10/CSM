@@ -24,7 +24,9 @@ namespace CSM.BaseGame.Commands.Handler.TransportLines
             ReflectionHelper.SetAttr(tool, "m_mode", mode);
 
             IEnumerator cancelMoveStop = (IEnumerator)ReflectionHelper.Call(tool, "CancelMoveStop");
+            TransportHandler.IsReplaying = true;
             cancelMoveStop.MoveNext();
+            TransportHandler.IsReplaying = false;
 
             IgnoreHelper.Instance.EndIgnore();
 
