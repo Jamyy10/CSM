@@ -355,25 +355,43 @@ namespace CSM.BaseGame.Injections
     public static class ResourceCommandHandler
     {
         private static readonly List<EconomyResourceCommand> _commands = new List<EconomyResourceCommand>();
+        private static readonly object _commandsLock = new object();
 
         public static void Queue(EconomyResourceCommand cmd)
         {
-            _commands.Add(cmd);
+            if (Command.CurrentRole == MultiplayerRole.None)
+                return;
+
+            lock (_commandsLock)
+            {
+                _commands.Add(cmd);
+            }
         }
 
         public static void Send()
         {
-            if (_commands.Count == 0)
-                return;
+            EconomyResourceCommand[] cmdArray;
+            lock (_commandsLock)
+            {
+                if (_commands.Count == 0)
+                    return;
 
-            EconomyResourceCommand[] cmdArray = _commands.ToArray();
+                cmdArray = _commands.ToArray();
+                _commands.Clear();
+            }
 
             Command.SendToAll(new EconomyResourcesCommand()
             {
                 Commands = cmdArray
             });
+        }
 
-            _commands.Clear();
+        public static void Clear()
+        {
+            lock (_commandsLock)
+            {
+                _commands.Clear();
+            }
         }
     }
 }

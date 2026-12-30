@@ -115,6 +115,16 @@ namespace CSM.BaseGame.Injections
             }
         }
 
+        public static void AbortApplying()
+        {
+            if (!_applying)
+                return;
+
+            _applying = false;
+            Log.Warn($"ArrayHandler: Aborted after applying {_list16Pointer} of {_array16Collected.Count} and " +
+                     $"{_list32Pointer} of {_array32Collected.Count} array elements!");
+        }
+
         [HarmonyPatch]
         public class CreateItemRand16
         {
