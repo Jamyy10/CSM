@@ -191,10 +191,9 @@ namespace CSM.Panels
         private void OnCreateServerClick(UIComponent uiComponent, UIMouseEventParameter eventParam)
         {
             int.TryParse(_maxPlayersField.text, out int maxPlayers);
-            _serverConfig = new ServerConfig(Int32.Parse(_portField.text), _usernameField.text, _passwordField.text, maxPlayers, _portForwardingBox.isChecked,
+            int.TryParse(_portField.text, out int port);
+            _serverConfig = new ServerConfig(port, _usernameField.text, _passwordField.text, maxPlayers, _portForwardingBox.isChecked,
                 _serverNameField.text, _listPubliclyBox.isChecked);
-            ConfigData.Save<ServerConfig>(ref _serverConfig, ConfigData.ServerFile, _rememberBox.isChecked);
-
             _connectionStatus.textColor = new Color32(255, 255, 0, 255);
             _connectionStatus.text = "Setting up server...";
 
@@ -229,6 +228,8 @@ namespace CSM.Panels
                 _connectionStatus.text = "Invalid username.";
                 return;
             }
+
+            ConfigData.Save<ServerConfig>(ref _serverConfig, ConfigData.ServerFile, _rememberBox.isChecked);
 
             // Check already running server
             if (MultiplayerManager.Instance.CurrentRole == MultiplayerRole.Server)

@@ -162,7 +162,15 @@ namespace CSM.Panels
             }
             else
             {
-                _clientConfig = new ClientConfig(_ipAddressField.text, int.Parse(_portField.text), _usernameField.text,
+                if (!int.TryParse(_portField.text, out int port) || port < 1 || port > 65535)
+                {
+                    _connectionStatus.textColor = new Color32(255, 0, 0, 255);
+                    _connectionStatus.text = "Invalid Port";
+                    _troubleshootingButton.isVisible = false;
+                    return;
+                }
+
+                _clientConfig = new ClientConfig(_ipAddressField.text, port, _usernameField.text,
                     _passwordField.text);
 
                 if (!_autofilledFields || _rememberBox.isChecked)
@@ -171,16 +179,14 @@ namespace CSM.Panels
                 }
             }
 
-            MultiplayerManager.Instance.CurrentClient.StartMainMenuEventProcessor();
-
             _connectionStatus.textColor = new Color32(255, 255, 0, 255);
             _connectionStatus.text = "Connecting...";
             _troubleshootingButton.isVisible = false;
 
-            if ((!_clientConfig.TokenBased && string.IsNullOrEmpty(_portField.text)) || string.IsNullOrEmpty(_ipAddressField.text))
+            if (string.IsNullOrEmpty(_ipAddressField.text))
             {
                 _connectionStatus.textColor = new Color32(255, 0, 0, 255);
-                _connectionStatus.text = "Invalid Port or IP";
+                _connectionStatus.text = "Invalid IP";
                 return;
             }
 
@@ -191,19 +197,14 @@ namespace CSM.Panels
                 return;
             }
 
-            if (!int.TryParse(_portField.text, out int port) && !_clientConfig.TokenBased)
-            {
-                _connectionStatus.textColor = new Color32(255, 0, 0, 255);
-                _connectionStatus.text = "Invalid Port";
-                return;
-            }
-
             if (MultiplayerManager.Instance.CurrentRole == MultiplayerRole.Server)
             {
                 _connectionStatus.textColor = new Color32(255, 0, 0, 255);
                 _connectionStatus.text = "Already Running Server";
                 return;
             }
+
+            MultiplayerManager.Instance.CurrentClient.StartMainMenuEventProcessor();
 
             MultiplayerManager.Instance.ConnectToServer(_clientConfig, (success) =>
             {

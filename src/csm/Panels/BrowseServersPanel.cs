@@ -123,13 +123,14 @@ namespace CSM.Panels
 
         private void SendServerListRequest()
         {
+            _lastRequestSent = DateTime.Now;
+
             try
             {
                 IPAddress apiServer = IpAddress.GetIpv4(CSM.Settings.ApiServer);
                 byte[] data = ApiCommand.Serialize(new ServerListRequestCommand());
                 _netManager.SendUnconnectedMessage(data, new IPEndPoint(apiServer, CSM.Settings.ApiServerPort));
 
-                _lastRequestSent = DateTime.Now;
                 _awaitingResponse = true;
 
                 if (_rowLabels.Count == 0 && _joinButtons.Count == 0)
@@ -141,6 +142,8 @@ namespace CSM.Panels
             catch (Exception e)
             {
                 Log.Warn($"Failed to send public server list request: {e.Message}");
+                _statusLabel.text = "Failed to reach the API server.\nCheck your CSM API Server settings.";
+                _statusLabel.isVisible = true;
             }
         }
 

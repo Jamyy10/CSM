@@ -61,6 +61,25 @@ namespace CSM.Panels
             _closeButton = this.CreateButton("Close", new Vector2(60, -410));
 
             _closeButton.eventClicked += (component, param) => Hide();
+
+            eventVisibilityChanged += (component, visible) => UpdateModalState();
+            UpdateModalState();
+        }
+
+        private void UpdateModalState()
+        {
+            if (isVisible)
+            {
+                if (UIView.HasModalInput() && UIView.GetModalComponent() != this)
+                {
+                    UIView.PushModal(this);
+                    BringToFront();
+                }
+            }
+            else if (UIView.GetModalComponent() == this)
+            {
+                UIView.PopModal();
+            }
         }
 
         private void SetTitle(string title)

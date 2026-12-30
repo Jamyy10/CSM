@@ -12,6 +12,11 @@ namespace CSM.Panels
 {
     public static class SettingsPanel
     {
+        private static bool IsValidPort(string text, out int port)
+        {
+            return int.TryParse(text, out port) && port >= 1 && port <= 65535;
+        }
+
         public static void Build(UIHelperBase helper, Settings settings)
         {
             UIHelperBase chatGroup = helper.AddGroup("Chat");
@@ -70,15 +75,21 @@ namespace CSM.Panels
                 }).Start();
             });
             urlInput.width = 400;
-            UITextField portInput = (UITextField) advancedGroup.AddTextfield("API Server Port", settings.ApiServerPort.value.ToString(), text => {}, port =>
+            UITextField portInput = null;
+            portInput = (UITextField) advancedGroup.AddTextfield("API Server Port", settings.ApiServerPort.value.ToString(), text => {}, port =>
             {
-                settings.ApiServerPort.value = int.Parse(port);
+                if (IsValidPort(port, out int value))
+                    settings.ApiServerPort.value = value;
+                portInput.text = settings.ApiServerPort.value.ToString();
             });
             portInput.numericalOnly = true;
 
-            UITextField httpPortInput = (UITextField) advancedGroup.AddTextfield("API Server HTTP Port", settings.ApiServerHttpPort.value.ToString(), text => {}, port =>
+            UITextField httpPortInput = null;
+            httpPortInput = (UITextField) advancedGroup.AddTextfield("API Server HTTP Port", settings.ApiServerHttpPort.value.ToString(), text => {}, port =>
             {
-                settings.ApiServerHttpPort.value = int.Parse(port);
+                if (IsValidPort(port, out int value))
+                    settings.ApiServerHttpPort.value = value;
+                httpPortInput.text = settings.ApiServerHttpPort.value.ToString();
             });
             httpPortInput.numericalOnly = true;
 
