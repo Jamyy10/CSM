@@ -3,7 +3,9 @@ using System.Reflection;
 using ColossalFramework;
 using ColossalFramework.UI;
 using CSM.API.Commands;
+using CSM.API;
 using CSM.API.Networking.Status;
+using CSM.BaseGame.Injections;
 using CSM.Commands;
 using CSM.Commands.Data.Internal;
 using CSM.Commands.Handler.Game;
@@ -22,7 +24,7 @@ namespace CSM.Extensions
         public override void OnReleased()
         {
             // Stop everything
-            MultiplayerManager.Instance.StopEverything();
+            MultiplayerManager.Instance.StopEverything(false);
 
             base.OnReleased();
         }
@@ -84,12 +86,37 @@ namespace CSM.Extensions
             SlowdownHelper.ClearDropFrames();
             SlowdownHelper.ClearLocalDropFrames();
 
+            ResourceCommandHandler.Clear();
+
             // TODO: Check if we need to reset more caches
+        }
+
+        private static void StopSessionIfLeft()
+        {
+            MultiplayerManager manager = MultiplayerManager.Instance;
+
+            bool clientLeft = manager.CurrentRole == MultiplayerRole.Client &&
+                              (manager.CurrentClient.Status == ClientStatus.Connected ||
+                               manager.CurrentClient.Status == ClientStatus.Downloading);
+
+            if (clientLeft || manager.CurrentRole == MultiplayerRole.Server)
+            {
+                try
+                {
+                    manager.StopEverything(false);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Failed to stop the multiplayer session while leaving the level", ex);
+                }
+            }
         }
 
         public override void OnLevelUnloading()
         {
             base.OnLevelUnloading();
+
+            StopSessionIfLeft();
 
             ModSupport.Instance.OnLevelUnloading();
 
