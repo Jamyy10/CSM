@@ -242,6 +242,7 @@
     <Compile Include="Extensions\DemandExtension.cs" />
     <Compile Include="Helpers\ArrayXHelper.cs" />
     <Compile Include="Helpers\InfoPanelHelper.cs" />
+    <Compile Include="Helpers\SyncState.cs" />
     <Compile Include="Helpers\ToolSimulator.cs" />
     <Compile Include="Injections\ArrayHandler.cs" />
     <Compile Include="Injections\BuildingHandler.cs" />
