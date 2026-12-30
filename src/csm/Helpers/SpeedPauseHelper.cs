@@ -26,6 +26,10 @@ namespace CSM.Helpers
         private static DateTime _waitTargetTime;
 
 
+        private static readonly TimeSpan NegotiationTimeout = TimeSpan.FromSeconds(30);
+        private static SpeedPauseState _lastState;
+        private static DateTime _lastStateChange;
+
         // Target values if one of the buttons was pressed by the player
         public static bool? PauseTarget = null;
         public static int? SpeedTarget = null;
@@ -63,6 +67,8 @@ namespace CSM.Helpers
                 Initialize(SimulationManager.instance.SimulationPaused, SimulationManager.instance.SelectedSimulationSpeed);
                 _initialized = true;
             }
+
+            AbortStuckNegotiation();
 
             // Stores if a speed or pause state negotiation is allowed to start or if a changed state should be ignored
             bool allowNegotiation = false;
@@ -113,6 +119,45 @@ namespace CSM.Helpers
 
             // Update play/pause state if needed
             ChangePauseStateIfNeeded();
+        }
+
+        private static void AbortStuckNegotiation()
+        {
+            if (_state != _lastState)
+            {
+                _lastState = _state;
+                _lastStateChange = DateTime.UtcNow;
+                return;
+            }
+
+            bool waitsForOthers = _state == SpeedPauseState.PlayRequested ||
+                                  _state == SpeedPauseState.PauseRequested ||
+                                  _state == SpeedPauseState.SpeedChangeRequested ||
+                                  _state == SpeedPauseState.PlayingWaiting ||
+                                  _state == SpeedPauseState.PausedWaiting;
+
+            if (!waitsForOthers || DateTime.UtcNow - _lastStateChange < NegotiationTimeout)
+            {
+                return;
+            }
+
+            Log.Warn($"[SpeedPauseHelper] No answer from all players in state {_state}, aborting.");
+            Chat.Instance?.PrintGameMessage(Chat.MessageType.Warning, "Not all players answered the play/pause request. Please try again.");
+
+            SpeedPauseResponseHandler.ResetWaitingId();
+            SpeedPauseReachedHandler.SetWaitingFor(-1, -1);
+
+            _speed = SimulationManager.instance.SelectedSimulationSpeed;
+
+            if (SimulationManager.instance.SimulationPaused)
+            {
+                _state = SpeedPauseState.PausedWaiting;
+                StateReached();
+            }
+            else
+            {
+                _state = SpeedPauseState.Playing;
+            }
         }
 
         /// <summary>

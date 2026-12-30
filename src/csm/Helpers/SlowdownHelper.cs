@@ -17,6 +17,7 @@ namespace CSM.Helpers
 
         private static int _framesToDrop = 0;
         private static readonly object _toDropLock = new object();
+        private const int MinDropInterval = 2;
         private static int _dropInterval;
         private static int _curTickInc = 0;
         
@@ -65,10 +66,10 @@ namespace CSM.Helpers
             int ticksUntil = (int) (10 * (1 / Time.fixedDeltaTime)); // 10 seconds * ticks per second (1/tick interval)
             lock (_toDropLock)
             {
-                _framesToDrop += frames;
+                _framesToDrop = Mathf.Min(_framesToDrop + frames, ticksUntil);
                 if (_framesToDrop > 0)
                 {
-                    _dropInterval = ticksUntil / _framesToDrop;
+                    _dropInterval = Mathf.Max(ticksUntil / _framesToDrop, MinDropInterval);
                 }
             }
             Log.Debug($"Dropping {_framesToDrop} frames in the next 10 seconds (drop every {_dropInterval} frames)");
