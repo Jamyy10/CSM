@@ -9,6 +9,7 @@ namespace CSM.BaseGame.Helpers
         public static void ResetAfterFailure()
         {
             ArrayHandler.AbortApplying();
+            TransportHandler.IsReplaying = false;
 
             FetchResource.DontFetchResource = false;
             FetchResource.DontRunPatch = false;
