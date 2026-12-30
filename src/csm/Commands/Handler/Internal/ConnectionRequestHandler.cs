@@ -95,6 +95,18 @@ namespace CSM.Commands.Handler.Internal
                 }
             }
 
+            int maxPlayers = MultiplayerManager.Instance.CurrentServer.Config.MaxPlayers;
+            if (maxPlayers > 0 && MultiplayerManager.Instance.PlayerList.Count >= maxPlayers)
+            {
+                Log.Info($"Connection rejected: Server is full ({maxPlayers} players).");
+                CommandInternal.Instance.SendToClient(peer, new ConnectionResultCommand
+                {
+                    Success = false,
+                    Reason = $"The server is full ({maxPlayers} players)."
+                });
+                return;
+            }
+
             SteamHelper.ExpansionBitMask expansionDlcMask = DLCHelper.GetOwnedExpansions();
             SteamHelper.ModderPackBitMask modderPackDlcMask = DLCHelper.GetOwnedModderPacks();
             // Check both client have the same DLCs enabled
@@ -170,6 +182,14 @@ namespace CSM.Commands.Handler.Internal
             MultiplayerManager.Instance.CurrentServer.HandlePlayerConnect(newPlayer);
         }
 
+        public override void OnClientDisconnect(Player player)
+        {
+            if (ReferenceEquals(WorldLoadingPlayer, player))
+            {
+                WorldLoadingPlayer = null;
+            }
+        }
+
         public static void PrepareWorldLoad(Player newPlayer)
         {
             newPlayer.Status = ClientStatus.Downloading;
@@ -202,38 +222,57 @@ namespace CSM.Commands.Handler.Internal
 
             new Thread(() =>
             {
-                // Wait to get all remaining packets processed, because unprocessed packets
-                // before saving may end in an desynced game for the joining client
-                Thread.Sleep(2000);
-
-                // Create game save in the main thread
-                AsyncAction action = SimulationManager.instance.AddAction(SaveHelpers.SaveServerLevel);
-
-                // Wait until the save action is queued and the game is saved
-                while (!action.completed || SaveHelpers.IsSaving())
+                try
                 {
-                    Thread.Sleep(10);
+                    TransferWorld(newPlayer);
                 }
-
-                WorldFileSlicer slicer = new WorldFileSlicer(SaveHelpers.GetWorldFile());
-                bool first = true;
-
-                while (slicer.RemainingBytes > 0)
+                catch (Exception ex)
                 {
-                    CommandInternal.Instance.SendToClient(newPlayer, new WorldTransferCommand
-                    {
-                        WorldSlice = slicer.Take(),
-                        RemainingBytes = slicer.RemainingBytes,
-                        NewTransfer = first,
-                    });
-                    if (first)
-                    {
-                        first = false;
-                    }
+                    Log.Error($"Failed to send the world to player {newPlayer.Username}", ex);
+                    (newPlayer as CSMPlayer)?.NetPeer.Disconnect();
                 }
-
-                newPlayer.Status = ClientStatus.Loading;
             }).Start();
+        }
+
+        private static void TransferWorld(Player newPlayer)
+        {
+            // Wait to get all remaining packets processed, because unprocessed packets
+            // before saving may end in an desynced game for the joining client
+            Thread.Sleep(2000);
+
+            // Create game save in the main thread
+            AsyncAction action = SimulationManager.instance.AddAction(SaveHelpers.SaveServerLevel);
+
+            // Wait until the save action is queued and the game is saved
+            while (!action.completed || SaveHelpers.IsSaving())
+            {
+                Thread.Sleep(10);
+            }
+
+            byte[] world = SaveHelpers.GetWorldFile();
+            if (world == null)
+            {
+                throw new InvalidOperationException("The save game could not be found.");
+            }
+
+            WorldFileSlicer slicer = new WorldFileSlicer(world);
+            bool first = true;
+
+            while (slicer.RemainingBytes > 0)
+            {
+                CommandInternal.Instance.SendToClient(newPlayer, new WorldTransferCommand
+                {
+                    WorldSlice = slicer.Take(),
+                    RemainingBytes = slicer.RemainingBytes,
+                    NewTransfer = first,
+                });
+                if (first)
+                {
+                    first = false;
+                }
+            }
+
+            newPlayer.Status = ClientStatus.Loading;
         }
 
         /**

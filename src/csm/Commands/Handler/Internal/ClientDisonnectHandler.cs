@@ -20,7 +20,7 @@ namespace CSM.Commands.Handler.Internal
         protected override void Handle(ClientDisconnectCommand command)
         {
             Log.Info($"Player {command.Username} has disconnected!");
-            Chat.Instance.PrintGameMessage($"Player {command.Username} has disconnected!");
+            Chat.Instance?.PrintGameMessage($"Player {command.Username} has disconnected!");
 
             MultiplayerManager.Instance.PlayerList.Remove(command.Username);
 
