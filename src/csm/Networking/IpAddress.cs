@@ -9,6 +9,8 @@ namespace CSM.Networking
 {
     public static class IpAddress
     {
+        private static readonly HostCache _hostCache = new HostCache(ResolveIpv4);
+
         public static string GetLocalIpAddress()
         {
             try
@@ -68,9 +70,18 @@ namespace CSM.Networking
             return null;
         }
 
-        // TODO: Cache response
         public static IPAddress GetIpv4(string host)
         {
+            return _hostCache.Get(host);
+        }
+
+        private static IPAddress ResolveIpv4(string host)
+        {
+            if (IPAddress.TryParse(host, out IPAddress address) && address.AddressFamily == AddressFamily.InterNetwork)
+            {
+                return address;
+            }
+
             return Dns.GetHostEntry(host).AddressList.FirstOrDefault(resolveAddress => resolveAddress.AddressFamily == AddressFamily.InterNetwork);
         }
     }

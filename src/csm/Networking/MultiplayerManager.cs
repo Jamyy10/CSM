@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using ColossalFramework.Threading;
 using CSM.API;
+using CSM.Helpers;
 using CSM.API.Commands;
 using CSM.API.Networking.Status;
 using CSM.Networking.Config;
@@ -125,12 +126,12 @@ namespace CSM.Networking
         /// <summary>
         ///     Stops the client or server, depending on the current role
         /// </summary>
-        public void StopEverything()
+        public void StopEverything(bool unloadLevel = true)
         {
             switch (CurrentRole)
             {
                 case MultiplayerRole.Client:
-                    CurrentClient.Disconnect();
+                    CurrentClient.Disconnect(true, unloadLevel);
                     Chat.Instance?.PrintGameMessage("Disconnected from server.");
                     break;
 
@@ -140,6 +141,8 @@ namespace CSM.Networking
                     break;
             }
             CurrentRole = MultiplayerRole.None;
+            SlowdownHelper.ClearDropFrames();
+            SlowdownHelper.ClearLocalDropFrames();
         }
         
         /// <summary>
@@ -151,6 +154,8 @@ namespace CSM.Networking
             {
                 CurrentClient.Disconnect(false);
                 CurrentRole = MultiplayerRole.None;
+                SlowdownHelper.ClearDropFrames();
+                SlowdownHelper.ClearLocalDropFrames();
             }
         }
 
@@ -198,7 +203,7 @@ namespace CSM.Networking
             GameBlocked = false;
         }
 
-        private static void QueueMainThread(Action action)
+        internal static void QueueMainThread(Action action)
         {
             if (Dispatcher.currentSafe == ThreadHelper.dispatcher)
             {

@@ -10,6 +10,7 @@ using CSM.API.Networking;
 using CSM.API.Networking.Status;
 using CSM.BaseGame.Helpers;
 using CSM.Commands;
+using CSM.Commands.Handler.Internal;
 using CSM.GS.Commands;
 using CSM.GS.Commands.Data.ApiServer;
 using CSM.Helpers;
@@ -130,8 +131,9 @@ namespace CSM.Networking
                 {
                     Log.Info("Attempting automatic port forwarding via UPnP...");
                     NatDiscoverer nat = new NatDiscoverer();
-                    nat.DiscoverDeviceAsync().ContinueWith(task => task.Result.CreatePortMapAsync(new Mapping(Protocol.Udp, Config.Port,
-                        Config.Port, "Cities Skylines Multiplayer (UDP)"))).Wait();
+                    NatDevice device = nat.DiscoverDeviceAsync().Result;
+                    device.CreatePortMapAsync(new Mapping(Protocol.Udp, Config.Port, Config.Port,
+                        "Cities Skylines Multiplayer (UDP)")).Wait();
                     AutomaticSuccess = true;
                     Log.Info("Automatic port forwarding successful.");
                 }
@@ -215,6 +217,9 @@ namespace CSM.Networking
             // Update status and stop the server
             Status = ServerStatus.Stopped;
             _netServer.Stop();
+
+            ConnectionRequestHandler.WorldLoadingPlayer = null;
+            MultiplayerManager.Instance.UnblockGame();
 
             MultiplayerManager.Instance.PlayerList.Clear();
             ConnectedPlayers.Clear();
@@ -348,6 +353,7 @@ namespace CSM.Networking
             }
             catch (Exception ex)
             {
+                SyncState.ResetAfterFailure();
                 Chat.Instance.PrintGameMessage(Chat.MessageType.Error, "Error while parsing command. See log.");
                 Log.Error($"Encountered an error while reading command from {peer.EndPoint.Address}:{peer.EndPoint.Port}:", ex);
             }

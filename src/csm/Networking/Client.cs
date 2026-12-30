@@ -62,7 +62,7 @@ namespace CSM.Networking
         /// </summary>
         public bool ShowTroubleshooting { get; private set; } = false;
 
-        private bool _mainMenuEventProcessing = false;
+        private volatile Thread _mainMenuEventThread;
 
         public Client()
         {
@@ -310,7 +310,7 @@ namespace CSM.Networking
         /// <summary>
         ///     Attempt to disconnect from the server
         /// </summary>
-        public void Disconnect(bool stopPeer = true)
+        public void Disconnect(bool stopPeer = true, bool unloadLevel = true)
         {
             // Unloads the level when a Client is connected and unloads the level, if the client times out while loading
             // the level. The level is unloaded after the loading of level, because there is no event processing while
@@ -333,12 +333,13 @@ namespace CSM.Networking
                 SteamHelpers.Instance.ClearRichPresence();
             }
 
-            if (needsUnload)
+            MultiplayerManager.Instance.UnblockGame();
+
+            if (needsUnload && unloadLevel)
             {
-                if (Singleton<SimulationManager>.exists &&
-                    Singleton<SimulationManager>.instance.m_ThreadingWrapper != null)
+                if (Singleton<SimulationManager>.exists)
                 {
-                    Singleton<SimulationManager>.instance.m_ThreadingWrapper.QueueMainThread(() =>
+                    MultiplayerManager.QueueMainThread(() =>
                     {
                         // Go back to the main menu after disconnecting
                         Singleton<LoadingManager>.instance.UnloadLevel();
@@ -346,13 +347,12 @@ namespace CSM.Networking
                 }
             }
 
-            if (downloading)
+            if (downloading && unloadLevel)
             {
-                MultiplayerManager.Instance.UnblockGame();
                 // Unload the level when resyncing
                 if (Singleton<LoadingManager>.instance.m_loadingComplete)
                 {
-                    Singleton<SimulationManager>.instance.m_ThreadingWrapper.QueueMainThread(() =>
+                    MultiplayerManager.QueueMainThread(() =>
                     {
                         // Go back to the main menu after disconnecting
                         Singleton<LoadingManager>.instance.UnloadLevel();
@@ -371,7 +371,12 @@ namespace CSM.Networking
                 return;
             }
 
-            NetPeer server = _netClient.ConnectedPeerList[0];
+            NetPeer server = _netClient.FirstPeer;
+            if (server == null)
+            {
+                Log.Warn($"Could not send {message.GetType().Name}, the connection to the server was lost.");
+                return;
+            }
 
             Log.Debug($"Sending {message.GetType().Name} to server");
 
@@ -399,6 +404,7 @@ namespace CSM.Networking
             }
             catch (Exception ex)
             {
+                SyncState.ResetAfterFailure();
                 Log.Error("Failed to handle command from server: ", ex);
             }
         }
@@ -494,11 +500,11 @@ namespace CSM.Networking
 
         public void StartMainMenuEventProcessor()
         {
-            if (_mainMenuEventProcessing) return;
-            new Thread(() =>
+            if (_mainMenuEventThread != null) return;
+
+            Thread thread = new Thread(() =>
             {
-                _mainMenuEventProcessing = true;
-                while (_mainMenuEventProcessing)
+                while (_mainMenuEventThread == Thread.CurrentThread)
                 {
                     // The threading extension is not yet loaded when at the main menu, so
                     // process the events and go on
@@ -506,12 +512,14 @@ namespace CSM.Networking
 
                     Thread.Sleep(100);
                 }
-            }).Start();
+            }) { IsBackground = true };
+            _mainMenuEventThread = thread;
+            thread.Start();
         }
 
         public void StopMainMenuEventProcessor()
         {
-            _mainMenuEventProcessing = false;
+            _mainMenuEventThread = null;
         }
     }
 }
